@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <title>Juego de Contagio Viral 2D</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+        :root{
+            --bg:#2b2b2d;
+            --panel:#1f1f21;
+            --accent:#f0c419;
+            --muted:#bdbdbd;
+            --white:#ffffff;
+            --btn-bg:#000;
+            --btn-radius:8px;
+            --control-bg: #f4f4f4;
+            --control-border: #ccc;
+        }
+        html,body{height:100%;margin:0;font-family:Inter, "Segoe UI", Roboto, Arial, sans-serif;background:var(--bg);color:var(--white);}
+        .page {
+            display: grid;
+            grid-template-rows: auto 1fr;
+            height:100vh;
+            box-sizing:border-box;
+        }
+
+        /* Header */
+        header.siteHeader{
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            justify-content:center;
+            gap:10px;
+            padding:14px 28px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .headerTimers{
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            gap:16px;
+            flex-wrap:wrap;
+        }
+        .headerTimers .prep-badge{
+            color:#f0c419;
+            font-weight:800;
+            font-size:14px;
+            background:rgba(240,196,25,0.08);
+            padding:5px 12px;
+            border-radius:8px;
+            border:1px solid rgba(240,196,25,0.35);
+        }
+        .headerTimers .simtime-badge{
+            color:#e9fff0;
+            font-weight:800;
+            font-size:22px;
+            background:rgba(46,204,113,0.10);
+            padding:5px 16px;
+            border-radius:8px;
+            border:1px solid rgba(46,204,113,0.4);
+        }
+        .headerTimers .simtime-badge span{ color:#2ecc71; }
+        .titleWrap{ text-align:center; }
+        .titleLarge{font-size:40px;letter-spacing:4px;color:#d1c8c2;font-weight:800;text-transform:uppercase;text-shadow: 0 4px 0 rgba(0,0,0,0.6);}
+        .subtitle{font-size:20px;color:var(--muted);font-weight:700;letter-spacing:1px;margin-top:6px;}
+
+        /* Main layout: left menu, center area */
+        .main {
+            display:grid;
+            grid-template-columns: 360px 1fr;
+            gap:18px;
+            padding:22px;
+            align-items:start;
+            transition: grid-template-columns .18s ease;
+        }
+
+        /* Menu box */
+        .gameMenuBox{
+            background:var(--panel);
+            border-radius:10px;
+            padding:22px;
+            position:relative;
+            box-sizing:border-box;
+            min-height:420px;
+            display:flex;
+            flex-direction:column;
+            justify-content:flex-start;
+            gap:12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+            overflow:hidden;
+        }
+
+        .menuTitle{font-size:18px;font-weight:800;color:var(--white);margin-top:4px}
+        .menuDesc{font-size:13px;color:var(--muted);line-height:1.25;margin-bottom:8px}
+
+        .menuButtons{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+        .menuButtons .btn{
+            background:var(--btn-bg);
+            color:var(--white);
+            border:none;
+            padding:10px 14px;
+            border-radius:var(--btn-radius);
+            font-weight:700;
+            cursor:pointer;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+            transition: transform .08s ease, box-shadow .12s ease, opacity .12s;
+            text-align:center;
+            font-size:15px;
+        }
+        .menuButtons .btn.secondary{ background:transparent;border:2px solid rgba(255,255,255,0.06); color:var(--white);font-weight:700; }
+        .menuButtons .btn:disabled{ opacity:0.35; cursor:not-allowed; box-shadow:none; }
+        .menuButtons .btn:disabled:hover{ transform:none; }
+
+        .infoSmall{ font-size:12px;color:var(--muted);line-height:1.4;margin-top:auto;padding-top:6px;}
+        .infoSmall strong{color:var(--white);}
+
+        /* Center area: contains stats panel and canvas */
+        .centerCol{ display:flex;flex-direction:column;align-items:center;gap:18px; width:100%; }
+        .gameInner { display:flex; gap:18px; align-items:flex-start; width:100%; justify-content:center; }
+
+        /* Stats panel (the orange area) - visible in-game */
+        #statsPanel {
+            width:300px;
+            background:#fafafa;
+            color:#111;
+            border:1px solid #ddd;
+            padding:14px;
+            box-sizing:border-box;
+            border-radius:6px;
+            font-size:13px;
+            align-self:flex-start;
+            max-height:560px;
+            overflow:auto;
+        }
+        #statsPanel .stat-header { font-size:15px; font-weight:800; margin-bottom:8px; color:#222; }
+        #statsPanel .stat-row { display:flex; justify-content:space-between; align-items:center; margin:6px 0; }
+        #statsPanel .stat-label { font-weight:700; color:#2c3e50; font-size:13px; }
+        #statsPanel .stat-value { font-weight:800; font-size:14px; }
+
+        .small-btn { padding:6px 8px; font-size:13px; }
+        .number-display { text-align:center; font-weight:700; font-size:14px; }
+
+        #fenceModeBtn {
+            width:100%;
+            padding:9px 10px;
+            border-radius:6px;
+            border:1px solid var(--control-border);
+            background: var(--control-bg);
+            color:#111;
+            font-weight:700;
+            font-size:13px;
+            cursor:pointer;
+            margin-top:6px;
+        }
+        #fenceModeBtn.active {
+            background:#8b5a2b;
+            color:#fff;
+            border-color:#5c3a1a;
+            box-shadow: 0 0 0 2px rgba(139,90,43,0.35);
+        }
+        #fenceModeBtn:disabled {
+            opacity:0.4;
+            cursor:not-allowed;
+            box-shadow:none;
+        }
+
+        /* Modal de fin de juego (victoria / derrota) */
+        .game-end-overlay {
+            position:fixed;
+            inset:0;
+            background:rgba(0,0,0,0.72);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            z-index:1000;
+        }
+        .game-end-box {
+            background:#1c1c22;
+            border:2px solid rgba(255,255,255,0.12);
+            border-radius:14px;
+            padding:36px 44px;
+            text-align:center;
+            max-width:420px;
+            box-shadow:0 20px 60px rgba(0,0,0,0.5);
+        }
+        .game-end-title {
+            font-size:28px;
+            font-weight:900;
+            margin-bottom:12px;
+        }
+        .game-end-title.win { color:#2ecc71; }
+        .game-end-title.lose { color:#e74c3c; }
+        .game-end-message {
+            font-size:15px;
+            color:#ddd;
+            line-height:1.5;
+        }
+        .game-end-box button {
+            padding:10px 22px;
+            border-radius:8px;
+            border:none;
+            background:#f4f4f4;
+            color:#111;
+            font-weight:800;
+            font-size:14px;
+            cursor:pointer;
+        }
+        .game-end-box button:hover { background:#fff; }
+
+        /* Controls for movement/time (replacing the slider) */
+        .speed-controls { margin-top:12px; display:flex; flex-direction:column; gap:8px; }
+        .speed-row { display:flex; align-items:center; gap:8px; }
+        .speed-row label { flex:1; font-size:12px; color:#444; }
+        .speed-row .control { display:flex; align-items:center; gap:8px; }
+        .spin-btn { background:var(--control-bg); border:1px solid var(--control-border); padding:6px 10px; border-radius:6px; cursor:pointer; color:#111; }
+        .spin-value { min-width:40px; text-align:center; background:white; color:#111; border:1px solid var(--control-border); padding:6px 8px; border-radius:6px; }
+
+        /* Canvas container */
+        #canvasWrapper{ flex:1; display:flex; justify-content:center; align-items:center; position:relative; }
+        .canvasContainer{ width:760px; max-width:100%; box-shadow: 0 10px 30px rgba(0,0,0,0.6); background: #fffbe6; border-radius:2px; padding:10px; box-sizing:border-box; position:relative; }
+        canvas{ display:block; width:100%; height:450px; border:2px solid rgba(0,0,0,0.5); background:#fffbe6; }
+
+        /* Pause button inside canvas area */
+        #pauseButton {
+            position:absolute;
+            top:8px;
+            right:8px;
+            z-index:80;
+            padding:8px 10px;
+            border-radius:6px;
+            border:1px solid rgba(0,0,0,0.15);
+            background:#fff;
+            color:#111;
+            cursor:pointer;
+            box-shadow:0 6px 14px rgba(0,0,0,0.25);
+            display:none;
+        }
+
+        /* small responsive tweaks */
+        @media (max-width:1100px){
+            .main{grid-template-columns:1fr; grid-auto-rows: auto; padding:14px; gap:12px;}
+            .gameMenuBox{order:2;width:100%}
+            .centerCol{order:1}
+            #statsPanel{width:92%}
+            canvas{height:360px}
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <header class="siteHeader">
+            <div class="titleWrap">
+                <div class="titleLarge">Universidad Central<br/>del Ecuador</div>
+                <div class="subtitle">Facultad de Medicina Veterinaria - Virología</div>
+            </div>
+            <div class="headerTimers">
+                <div id="prep-message" class="prep-badge" style="display:none;">⏳ Fase de Preparación - Tiempo restante: <span id="prep-countdown">60</span>s</div>
+                <div class="simtime-badge">Tiempo de simulación: <span id="sim-time">0d 0h</span></div>
+            </div>
+        </header>
+
+        <main class="main" role="main">
+            <!-- LEFT: Menu box -->
+            <aside>
+                <div id="menu" class="gameMenuBox" role="navigation" aria-label="Menú del Juego">
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between">
+                            <div class="menuTitle">MENÚ DEL JUEGO</div>
+                        </div>
+                        <div class="menuDesc">Bienvenido al juego educativo sobre epidemias virales. Elige la opción</div>
+                    </div>
+
+                    <div class="menuButtons" style="margin-top:8px;">
+                        <button id="newGame" class="btn">Nuevo juego</button>
+                        <button id="resumeGame" class="btn secondary" disabled>Continuar con el juego</button>
+                        <button id="backToMenu" class="btn secondary" style="display:none;">Volver al Menú</button>
+                    </div>
+
+                    <div class="infoSmall" style="margin-top:14px;">
+                        <div style="border-left:3px solid var(--accent);padding-left:8px;">
+                            Instrucciones: Clic izquierdo para vacunar <strong style="color:#7CFC00"> (verde)</strong>, clic derecho para cuarentena <strong style="color:#e74c3c">(rojo infectado)</strong>. Cuidado: los animales <strong style="color:#e67e22">naranjas (círculo)</strong> son portadores asintomáticos: contagian sin mostrar síntomas y luego enferman. También puedes activar <strong>"Colocar cerco"</strong> (limitado por partida) y luego hacer clic en un infectado o asintomático para encerrarlo en un cuadrado del que no podrá salir. Objetivo: Controlar la epidemia.
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- CENTER: Header + stats panel + canvas -->
+            <section class="centerCol" aria-label="Área de juego">
+                <div class="gameInner">
+                    <!-- Stats panel visible in game -->
+                    <div id="statsPanel">
+                        <div class="stat-header">Parámetros</div>
+
+                        <div class="stat-row">
+                            <div class="stat-label">Vacunas usadas</div>
+                            <div class="stat-value"><span id="vacunas">0 / 0</span></div>
+                        </div>
+
+                        <div class="stat-row">
+                            <div class="stat-label">Cuarentenas</div>
+                            <div class="stat-value"><span id="cuarentenas">0</span></div>
+                        </div>
+
+                        <div class="stat-row">
+                            <div class="stat-label">Cercos usados</div>
+                            <div class="stat-value"><span id="cercos-count">0</span> / <span id="cercos-max">3</span></div>
+                        </div>
+                        <button id="fenceModeBtn" title="Actívalo y luego haz clic sobre un animal infectado o asintomático para encerrarlo">🔲 Colocar cerco</button>
+
+                        <hr>
+
+                        <div class="stat-header">Estadísticas</div>
+                        <div class="stat-row">
+                            <div class="stat-label">Total (T)</div>
+                            <div class="stat-value"><span id="total-count">0</span></div>
+                        </div>
+                        <div class="stat-row">
+                            <div class="stat-label">Solitarios</div>
+                            <div class="stat-value"><span id="solos-count">0</span></div>
+                        </div>
+                        <div class="stat-row">
+                            <div class="stat-label">Sanos (S)</div>
+                            <div class="stat-value"><span id="s-count">0</span></div>
+                        </div>
+                        <div class="stat-row">
+                            <div class="stat-label">Expuestos (E)</div>
+                            <div class="stat-value"><span id="e-count">0</span></div>
+                        </div>
+                        <div class="stat-row">
+                            <div class="stat-label">Infectados (I)</div>
+                            <div class="stat-value"><span id="i-count">0</span></div>
+                        </div>
+                        <div class="stat-row">
+                            <div class="stat-label">Asintomáticos (A)</div>
+                            <div class="stat-value"><span id="a-count">0</span></div>
+                        </div>
+                        <div class="stat-row">
+                            <div class="stat-label">Recuperados (R)</div>
+                            <div class="stat-value"><span id="r-count">0</span></div>
+                        </div>
+                        <div class="stat-row">
+                            <div class="stat-label">Muertos (D)</div>
+                            <div class="stat-value"><span id="d-count">0</span></div>
+                        </div>
+
+                        <!-- Los indicadores de tiempo se movieron al encabezado (arriba de la página) -->
+                        <!-- Solo el control de velocidad de movimiento (el de tiempo se quitó) -->
+                        <div class="speed-controls">
+                            <div class="speed-row">
+                                <label for="moveValue">Velocidad de movimiento:</label>
+                                <div class="control">
+                                    <button id="moveMinus" class="spin-btn">−</button>
+                                    <div id="moveValue" class="spin-value">1.6</div>
+                                    <button id="movePlus" class="spin-btn">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Canvas area (centered) -->
+                    <div id="canvasWrapper">
+                        <div class="canvasContainer">
+                            <canvas id="gameCanvas" width="760" height="450"></canvas>
+                            <button id="pauseButton" title="Pausar">Pausar</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <div id="gameEndOverlay" class="game-end-overlay" style="display:none;">
+            <div class="game-end-box">
+                <div id="gameEndTitle" class="game-end-title">¡Ganaste el juego!</div>
+                <div id="gameEndMessage" class="game-end-message">Todos los animales infectados se recuperaron.</div>
+                <button id="gameEndBackBtn" class="btn" style="margin-top:16px;">Volver al menú</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tooltip for canvas names -->
+    <div id="tooltip" style="position:absolute;pointer-events:none;display:none;background:rgba(0,0,0,0.8);color:#fff;padding:6px 8px;border-radius:6px;font-size:13px;z-index:80;"></div>
+
+    <script>
+        // DOM elements
+        const mainElem = document.querySelector('.main');
+        const menuDiv = document.getElementById('menu');
+        const statsPanel = document.getElementById('statsPanel');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const pauseButton = document.getElementById('pauseButton');
+
+        // herds UI
+        // stats UI
+        const vacunasEl = document.getElementById('vacunas');
+        const cuarentenasEl = document.getElementById('cuarentenas'); // <-- agregado
+        const cercosCountEl = document.getElementById('cercos-count');
+        const cercosMaxEl = document.getElementById('cercos-max');
+        const fenceModeBtn = document.getElementById('fenceModeBtn');
+        const gameEndOverlay = document.getElementById('gameEndOverlay');
+        const gameEndTitle = document.getElementById('gameEndTitle');
+        const gameEndMessage = document.getElementById('gameEndMessage');
+        const gameEndBackBtn = document.getElementById('gameEndBackBtn');
+        const totalCountEl = document.getElementById('total-count');
+        const solosCountEl = document.getElementById('solos-count');
+        const sCountEl = document.getElementById('s-count');
+        const eCountEl = document.getElementById('e-count');
+        const iCountEl = document.getElementById('i-count');
+        const aCountEl = document.getElementById('a-count');
+        const rCountEl = document.getElementById('r-count');
+        const dCountEl = document.getElementById('d-count');
+        const simTimeDisplay = document.getElementById('sim-time');
+        const prepMessageEl = document.getElementById('prep-message');
+        const prepCountdownEl = document.getElementById('prep-countdown');
+
+        // Solo el control de velocidad de movimiento (el de tiempo se quitó).
+        const moveMinus = document.getElementById('moveMinus');
+        const movePlus = document.getElementById('movePlus');
+        const moveValueEl = document.getElementById('moveValue');
+
+        // menu buttons
+        const newGameBtn = document.getElementById('newGame');
+        const resumeGameBtn = document.getElementById('resumeGame');
+        const backToMenuBtn = document.getElementById('backToMenu');
+
+        // Simulation params
+        const VACCINE_RATIO = 0.55;
+        // Increase herd spread so animals are more separated inside each herd:
+        const HERD_MIN_DIST = 120;
+        const HERD_SPREAD_RADIUS = 115; // aumentado aún más para que la manada se vea bien separada
+        const SEPARATION_DISTANCE = 28; // distancia mínima entre animales de la misma manada (aumentada)
+        const VISIT_MIN_HOURS = 3, VISIT_MAX_HOURS = 10, COOLDOWN_MIN_HOURS = 1, COOLDOWN_MAX_HOURS = 8;
+
+        let numHerds = 3, perHerd = 16, numLoners = 2;
+        let totalAnimals = numHerds * perHerd + numLoners;
+
+        // Reduced infection rate and time-scaled transmission (slower growth of exposed)
+        let INFECTION_RATE = 0.06; // per hour base probability (reduced from 0.2)
+        let DEATH_RATE = 0.22, QUARANTINE_DURATION = 10, INCUBATION_PERIOD = 2;
+        // Probabilidad de que un expuesto pase a ser portador asintomático (en vez de enfermar directo)
+        // y cuántos días permanece contagiando sin síntomas antes de enfermar.
+        let ASYMPTOMATIC_PROB = 0.35, ASYMPTOMATIC_PERIOD = 2;
+
+        let max_vaccines = Math.ceil(totalAnimals * VACCINE_RATIO), vaccines_used = 0, quarantines_used = 0;
+        // Cercos: limitados por partida, encierran a un animal infectado/asintomático en un cuadrado del que no puede salir
+        const FENCE_RATIO = 0.5; // casi igual a la proporción de vacunas (0.55), limitado por el tamaño de la partida
+        let MAX_FENCES = 3;
+        const FENCE_HALF_SIZE = 16; // un poco más grande que el animal, no muy grande
+        let fences_used = 0, fences = [], fenceModeActive = false, fenceModePrevSpeed = null;
+
+        let animals = [], herdCenters = [], herdOwners = [];
+
+        let gameRunning = false, simTimeHours = 0, infectionStart = null, lastTimestamp = null;
+
+        // Game stages
+        let gameStage = 'menu'; // 'menu' | 'prep' | 'play' | 'end'
+
+        // Preparation phase variables
+        let prepTime = 0;
+        const PREP_DURATION = 60; // 1 minuto (antes 3 minutos)
+
+        // Separate multipliers:
+        let movementMultiplier = 1.0; // affects movement calculations
+        let timeMultiplier = 1.0;     // affects simulation time progression
+
+        // Canvas sizing
+        let SCREEN_WIDTH = canvas.width, SCREEN_HEIGHT = canvas.height;
+        function updateScreenSize(){ SCREEN_WIDTH = canvas.width; SCREEN_HEIGHT = canvas.height; }
+        updateScreenSize();
+
+        const SAMPLE_OWNERS = ['Bruno','Luna','Diego','Maya','Ciro','Nora','Héctor','Vega','Río','Iris','Sol','Paco','Gael','Tula','Zara'];
+
+        // Helpers
+        function randomBetween(min,max){ return min + Math.random()*(max-min); }
+        function computeMaxVaccines(count){ return Math.ceil(count * VACCINE_RATIO); }
+        function computeMaxFences(count){ return Math.max(1, Math.round(count * FENCE_RATIO)); }
+        function updateVaccinesDisplay(){ vacunasEl.textContent = `${vaccines_used} / ${max_vaccines}`; }
+
+        // ===== Fin del juego: victoria o derrota =====
+        let gameEnded = false;
+        function endGame(type){
+            gameEnded = true;
+            gameRunning = false;
+            pauseButton.style.display = 'none';
+            if(type === 'win'){
+                gameEndTitle.textContent = '¡Ganaste el juego!';
+                gameEndTitle.className = 'game-end-title win';
+                gameEndMessage.textContent = 'La epidemia fue controlada: los animales infectados se recuperaron y ya no queda contagio activo.';
+            } else {
+                gameEndTitle.textContent = 'Fin del juego';
+                gameEndTitle.className = 'game-end-title lose';
+                gameEndMessage.textContent = 'Todos los animales murieron a causa del virus. La epidemia no pudo ser controlada.';
+            }
+            gameEndOverlay.style.display = 'flex';
+        }
+
+        // ===== Sistema de cercos =====
+        function updateFenceButtonAvailability(){
+            cercosCountEl.textContent = fences_used;
+            cercosMaxEl.textContent = MAX_FENCES;
+            const noQuedan = fences_used >= MAX_FENCES;
+            fenceModeBtn.disabled = noQuedan;
+            if(noQuedan) fenceModeActive = false;
+            fenceModeBtn.classList.toggle('active', fenceModeActive);
+            fenceModeBtn.textContent = fenceModeActive ? '🔲 Elige un animal infectado…' : '🔲 Colocar cerco';
+        }
+
+        function placeFenceOnAnimal(animal){
+            if(fences_used >= MAX_FENCES) return false;
+            if(animal.state !== 'I' && animal.state !== 'A') return false; // solo enfermos/asintomáticos
+            if(animal.fence) return false; // ya tiene un cerco puesto
+            const half = FENCE_HALF_SIZE;
+            const bounds = {
+                minX: Math.max(6, animal.x - half),
+                maxX: Math.min(SCREEN_WIDTH-6, animal.x + half),
+                minY: Math.max(6, animal.y - half),
+                maxY: Math.min(SCREEN_HEIGHT-6, animal.y + half)
+            };
+            animal.fence = bounds;
+            fences.push(bounds);
+            fences_used++;
+            animal.flash = { type:'quarantine', remaining: 30 };
+            fenceModeActive = false;
+            if(fenceModePrevSpeed !== null){ setMovement(fenceModePrevSpeed); fenceModePrevSpeed = null; }
+            updateFenceButtonAvailability();
+            return true;
+        }
+
+        function drawFences(){
+            ctx.save();
+            ctx.strokeStyle = '#5c3a1a';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5,4]);
+            for(let f of fences){ ctx.strokeRect(f.minX, f.minY, f.maxX-f.minX, f.maxY-f.minY); }
+            ctx.setLineDash([]);
+            ctx.restore();
+        }
+
+        // Actualiza estadísticas derivadas del número de manadas (ahora fijo/automático)
+        function updateHerdUI(){
+            totalAnimals = numHerds * perHerd + numLoners;
+            totalCountEl.textContent = totalAnimals;
+            solosCountEl.textContent = numLoners;
+            max_vaccines = computeMaxVaccines(totalAnimals);
+            MAX_FENCES = computeMaxFences(totalAnimals);
+            updateVaccinesDisplay();
+            cuarentenasEl.textContent = quarantines_used; // mantener actualización inicial
+        }
+
+        // Movement/time control functions
+        function setMovement(val){
+            movementMultiplier = Math.max(0, Math.min(5, Math.round(val*10)/10));
+            if(moveValueEl) moveValueEl.textContent = movementMultiplier.toFixed(1);
+        }
+        function setTime(val){
+            timeMultiplier = Math.max(0, Math.min(5, Math.round(val*10)/10));
+        }
+
+        // Solo el control de velocidad de movimiento es manual; el de tiempo queda fijo.
+        moveMinus.addEventListener('click', ()=> setMovement(movementMultiplier - 0.1));
+        movePlus.addEventListener('click', ()=> setMovement(movementMultiplier + 0.1));
+
+        // Velocidad de movimiento un poco más rápida de lo normal por defecto, para que se note
+        // bien cómo interactúan los animales entre sí.
+        setMovement(1.6);
+        setTime(1.0);
+
+        // Manadas, animales por manada y solitarios ahora son valores fijos (automáticos),
+        // definidos arriba en numHerds/perHerd/numLoners.
+
+        // Animal class — use movementMultiplier inside move() and timeMultiplier in game loop
+        class Animal {
+            constructor(x,y,herdId=-1,state='S',vaccinated=false,quarantined=false,days_exposed=0,days_infected=0,name='',sociable=false){
+                this.x=x; this.y=y; this.herdId=herdId; this.state=state; this.vaccinated=vaccinated;
+                this.quarantined=quarantined; this.days_exposed=days_exposed; this.days_infected=days_infected;
+                this.days_asymptomatic=0;
+                this.flash=null; this.name=name; this.sociable=sociable;
+                this.visitTarget=null; this.visitTimer=0;
+                this.visitCooldown = randomBetween(COOLDOWN_MIN_HOURS, COOLDOWN_MAX_HOURS);
+                this.fence = null; // {minX,maxX,minY,maxY} si tiene un cerco puesto
+            }
+            move(deltaSimHours){
+                if(this.state==='D' || this.quarantined) return;
+                const m = movementMultiplier;
+                if(this.sociable && this.visitTarget !== null && herdCenters[this.visitTarget]){
+                    const hc = herdCenters[this.visitTarget];
+                    const dx = hc.x - this.x, dy = hc.y - this.y;
+                    const dist = Math.sqrt(dx*dx+dy*dy) || 1;
+                    const pull = 0.11 * m; // más rápido para que se note claramente el viaje entre manadas
+                    this.x += (dx/dist)*pull*Math.min(dist,60);
+                    this.y += (dy/dist)*pull*Math.min(dist,60);
+                    this.x += (Math.random()*6-3)*0.6*m;
+                    this.y += (Math.random()*6-3)*0.6*m;
+                } else if(this.herdId >= 0){
+                    const herd = herdCenters[this.herdId];
+                    if(herd){
+                        const dx = herd.x - this.x, dy = herd.y - this.y;
+                        const dist = Math.sqrt(dx*dx+dy*dy) || 1;
+                        // Slightly weaker pull so animals roam further inside herd
+                        const pullStrength = 0.008 * m;
+                        this.x += (dx/dist)*pullStrength*Math.min(dist,20);
+                        this.y += (dy/dist)*pullStrength*Math.min(dist,20);
+                        this.x += (Math.random()*6-3)*0.45*m;
+                        this.y += (Math.random()*6-3)*0.45*m;
+                        // When outside the (bigger) spread radius, apply gentle correction (keeps them from clustering too tightly)
+                        if(dist > HERD_SPREAD_RADIUS){
+                            const extra = 0.05 * m;
+                            this.x += (dx/dist)*extra*(dist-HERD_SPREAD_RADIUS);
+                            this.y += (dy/dist)*extra*(dist-HERD_SPREAD_RADIUS);
+                        }
+                        // Separación con vecinos muy cercanos de la misma manada, para que no se vean amontonados
+                        for(let other of animals){
+                            if(other === this || other.herdId !== this.herdId || other.state==='D') continue;
+                            const sx = this.x - other.x, sy = this.y - other.y;
+                            const sd = Math.hypot(sx,sy);
+                            if(sd > 0 && sd < SEPARATION_DISTANCE){
+                                const push = (SEPARATION_DISTANCE - sd) * 0.09 * m;
+                                this.x += (sx/sd)*push;
+                                this.y += (sy/sd)*push;
+                            }
+                        }
+                    }
+                } else {
+                    const neighbors = animals.filter(a => a!==this && a.herdId===-1 && Math.hypot(a.x-this.x,a.y-this.y) <= 80);
+                    if(neighbors.length>0){
+                        let avgX=0, avgY=0;
+                        for(let n of neighbors){ avgX+=n.x; avgY+=n.y; }
+                        avgX/=neighbors.length; avgY/=neighbors.length;
+                        const dx = avgX - this.x, dy = avgY - this.y;
+                        const dist = Math.sqrt(dx*dx+dy*dy) || 1;
+                        const pull = 0.03 * m;
+                        this.x += (dx/dist)*pull*Math.min(dist,15);
+                        this.y += (dy/dist)*pull*Math.min(dist,15);
+                    } else {
+                        this.x += (Math.random()*10-5)*m;
+                        this.y += (Math.random()*10-5)*m;
+                    }
+                    this.x += (Math.random()*6-3)*0.6*m;
+                    this.y += (Math.random()*6-3)*0.6*m;
+                }
+                this.x = Math.max(5, Math.min(SCREEN_WIDTH-5, this.x));
+                this.y = Math.max(5, Math.min(SCREEN_HEIGHT-5, this.y));
+                // Si el animal tiene un cerco asignado, no puede salir de ese cuadrado
+                if(this.fence){
+                    this.x = Math.max(this.fence.minX, Math.min(this.fence.maxX, this.x));
+                    this.y = Math.max(this.fence.minY, Math.min(this.fence.maxY, this.y));
+                }
+            }
+            update(deltaSimHours){
+                if(!deltaSimHours) return;
+                const deltaDays = deltaSimHours/24;
+                if(this.sociable){
+                    if(this.visitTarget !== null){
+                        this.visitTimer -= deltaSimHours;
+                        if(this.visitTimer <= 0){ this.visitTarget=null; this.visitTimer=0; this.visitCooldown = randomBetween(COOLDOWN_MIN_HOURS, COOLDOWN_MAX_HOURS); }
+                    } else {
+                        this.visitCooldown -= deltaSimHours;
+                        if(this.visitCooldown <= 0 && herdCenters.length>1){
+                            const possible=[]; for(let i=0;i<herdCenters.length;i++) if(i!==this.herdId) possible.push(i);
+                            if(possible.length>0){ this.visitTarget = possible[Math.floor(Math.random()*possible.length)]; this.visitTimer = randomBetween(VISIT_MIN_HOURS, VISIT_MAX_HOURS); }
+                            else this.visitCooldown = randomBetween(COOLDOWN_MIN_HOURS, COOLDOWN_MAX_HOURS);
+                        }
+                    }
+                }
+                if(this.state==='E'){
+                    this.days_exposed += deltaDays;
+                    if(this.days_exposed >= INCUBATION_PERIOD){
+                        // Algunos expuestos se vuelven portadores asintomáticos: contagian sin mostrar síntomas
+                        if(Math.random() < ASYMPTOMATIC_PROB){ this.state='A'; this.days_asymptomatic=0; }
+                        else this.state='I';
+                        spawnInfectionParticle(this); // una estrella del ambiente "entra" al animal: así se ve el contagio
+                    }
+                }
+                else if(this.state==='A'){
+                    // Sigue diseminando la enfermedad (ver checkInfection) hasta que, tras un tiempo, enferma (síntomas)
+                    this.days_asymptomatic += deltaDays;
+                    if(this.days_asymptomatic >= ASYMPTOMATIC_PERIOD){ this.state='I'; this.days_infected=0; }
+                }
+                else if(this.state==='I'){
+                    this.days_infected += deltaDays;
+                    if(Math.random() < DEATH_RATE * deltaDays){
+                        this.state='D'; this.quarantined=false;
+                        // Si estaba en un cerco, el cerco desaparece con él y ese cupo queda perdido (no se reutiliza)
+                        if(this.fence){
+                            const idx = fences.indexOf(this.fence);
+                            if(idx !== -1) fences.splice(idx,1);
+                            this.fence = null;
+                        }
+                    }
+                    else if(this.days_infected > 6){
+                        this.state='R';
+                        // Al recuperarse, sale del cerco por sí mismo y ese cerco queda libre para reutilizarse
+                        if(this.fence){
+                            const idx = fences.indexOf(this.fence);
+                            if(idx !== -1) fences.splice(idx,1);
+                            this.fence = null;
+                            fences_used = Math.max(0, fences_used - 1);
+                            updateFenceButtonAvailability();
+                        }
+                    }
+                }
+                if(this.quarantined && this.days_infected > QUARANTINE_DURATION) this.quarantined=false;
+                if(this.flash){ this.flash.remaining--; if(this.flash.remaining<=0) this.flash=null; }
+            }
+            draw(){
+                // Sanos (S): verde y circular. Enfermos (I): rojo y triangular.
+                // Muertos (D): negro y mantiene la forma triangular.
+                const stateColors = { 'S':'#2ecc71','E':'#f1c40f','I':'#e74c3c','A':'#e67e22','R':'#3498db','D':'#000000' };
+                let fillColor = stateColors[this.state] || '#999';
+                if(this.flash){ if(this.flash.type==='vaccine') fillColor = '#7CFC00'; else if(this.flash.type==='quarantine') fillColor = '#FFA07A'; }
+
+                const isTriangle = (this.state === 'I' || this.state === 'D');
+                ctx.fillStyle = fillColor;
+                if(isTriangle){
+                    const r = 9; // un poco más grande que antes (7)
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y - r);
+                    ctx.lineTo(this.x + r, this.y + r * 0.8);
+                    ctx.lineTo(this.x - r, this.y + r * 0.8);
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    ctx.beginPath(); ctx.arc(this.x,this.y,7.5,0,Math.PI*2); ctx.fill(); // un poco más grande que antes (6)
+                }
+
+                // Virus visible dentro de los portadores (asintomáticos e infectados sintomáticos)
+                if(this.state === 'I' || this.state === 'A'){
+                    drawStar(this.x, this.y, 3, 1.3, '#000000', 1);
+                }
+
+                if(this.vaccinated){ ctx.lineWidth=2; ctx.strokeStyle='rgba(0,200,0,0.9)'; ctx.beginPath(); ctx.arc(this.x,this.y,10,0,Math.PI*2); ctx.stroke(); }
+                if(this.quarantined){ ctx.lineWidth=2; ctx.strokeStyle='rgba(255,140,0,0.95)'; ctx.beginPath(); ctx.arc(this.x,this.y,12.5,0,Math.PI*2); ctx.stroke(); }
+                if(this.sociable && this.visitTarget !== null){
+                    // Anillo morado: este animal está en pleno viaje visitando otra manada
+                    ctx.lineWidth=1.5; ctx.strokeStyle='rgba(194,59,255,0.85)'; ctx.beginPath(); ctx.arc(this.x,this.y,13,0,Math.PI*2); ctx.stroke();
+                }
+                if(this.sociable){ ctx.fillStyle='#c23bff'; ctx.beginPath(); ctx.arc(this.x+8,this.y-8,3,0,Math.PI*2); ctx.fill(); }
+            }
+        }
+
+        // Infection check now uses deltaSimHours to scale probability by simulated time
+        function checkInfection(animalsArr, deltaSimHours=1){
+            // interpret INFECTION_RATE as base probability per HOUR of transmission at close contact
+            for (let a of animalsArr) {
+                if ((a.state === 'I' || a.state === 'A') && !a.quarantined) {
+                    // Un infectado con cerco no puede moverse a buscar contacto, así que su radio de
+                    // contagio se amplía: sigue contagiando a quien se le acerque, y también "por el
+                    // ambiente" alrededor de su cerco.
+                    const radius = a.fence ? 40 : 20;
+                    for (let b of animalsArr) {
+                        if (b.state === 'S') {
+                            const d = Math.hypot(a.x - b.x, a.y - b.y);
+                            if (d < radius) {
+                                const vaccFactor = b.vaccinated ? 0.5 : 1;
+                                // probability over deltaSimHours: 1 - (1 - base)^(hours)
+                                const basePerHour = INFECTION_RATE * vaccFactor;
+                                // clamp basePerHour to [0,0.99] for numerical safety
+                                const clampedBase = Math.max(0, Math.min(0.99, basePerHour));
+                                const prob = 1 - Math.pow(1 - clampedBase, Math.max(0, deltaSimHours));
+                                if (Math.random() < prob) {
+                                    b.state = 'E';
+                                    b.days_exposed = 0;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function createHerdOwners(count){ herdOwners=[]; for(let i=0;i<count;i++) herdOwners.push(SAMPLE_OWNERS[i % SAMPLE_OWNERS.length]); }
+        function createHerdCenters(count){
+            herdCenters = []; const cx = SCREEN_WIDTH/2, cy = SCREEN_HEIGHT/2, radius = Math.min(SCREEN_WIDTH,SCREEN_HEIGHT)/3;
+            for(let i=0;i<count;i++){ const angle = (i/count)*Math.PI*2; const jitter=20; const x = cx + Math.cos(angle)*radius + (Math.random()*2-1)*jitter; const y = cy + Math.sin(angle)*radius + (Math.random()*2-1)*jitter; herdCenters.push({x,y}); }
+        }
+        function driftHerdCenters(){ for(let h of herdCenters){ h.x += (Math.random()*6-3)*0.1; h.y += (Math.random()*6-3)*0.1; } }
+
+        function createAnimalsForHerds(herdCount, perHerdCount, lonersCount){
+            updateScreenSize();
+            const newTotal = herdCount * perHerdCount + lonersCount;
+            createHerdOwners(herdCount); createHerdCenters(herdCount);
+            const newAnimals = [];
+            for(let h=0; h<herdCount; h++){
+                const owner = herdOwners[h];
+                const sociableCount = Math.min(2, Math.max(1, Math.round(Math.random()+1)));
+                const sociableIndices = new Set();
+                while(sociableIndices.size < sociableCount && sociableIndices.size < perHerdCount) sociableIndices.add(Math.floor(Math.random()*perHerdCount));
+                for(let i=0;i<perHerdCount;i++){
+                    const hc = herdCenters[h], jitter = HERD_SPREAD_RADIUS * 1.1; // use a larger initial jitter so animals start more spread
+                    const x = Math.max(5, Math.min(SCREEN_WIDTH-5, hc.x + (Math.random()*2-1)*jitter));
+                    const y = Math.max(5, Math.min(SCREEN_HEIGHT-5, hc.y + (Math.random()*2-1)*jitter));
+                    const name = `${owner}-${i+1}`, sociable = sociableIndices.has(i);
+                    newAnimals.push(new Animal(x,y,h,'S',false,false,0,0,name,sociable));
+                }
+            }
+            for(let l=0;l<lonersCount;l++){
+                const x = Math.max(5, Math.min(SCREEN_WIDTH-5, Math.random()*SCREEN_WIDTH));
+                const y = Math.max(5, Math.min(SCREEN_HEIGHT-5, Math.random()*SCREEN_HEIGHT));
+                newAnimals.push(new Animal(x,y,-1,'S',false,false,0,0,`Solo-${l+1}`,false));
+            }
+            animals = newAnimals; totalAnimals = newTotal; max_vaccines = computeMaxVaccines(totalAnimals); updateVaccinesDisplay();
+        }
+
+        function clearCanvas(){ ctx.clearRect(0,0,SCREEN_WIDTH,SCREEN_HEIGHT); }
+
+        // ===== Estrellas ambientales (virus flotando en el entorno) =====
+        // ambientStars: puntitos negros en forma de estrella, estáticos con un leve parpadeo.
+        // travelingStars: cuando un animal se contagia (pasa a I o A), una estrella cercana
+        // "viaja" hasta él y se funde con su cuerpo, mostrando visualmente el contagio.
+        let ambientStars = [];
+        let travelingStars = [];
+        let ambientClock = 0;
+
+        function generateAmbientStars(count = 26){
+            ambientStars = [];
+            for(let i=0;i<count;i++){
+                ambientStars.push({
+                    id: 'star-' + i + '-' + Math.random().toString(36).slice(2,7),
+                    x: 10 + Math.random()*(SCREEN_WIDTH-20),
+                    y: 10 + Math.random()*(SCREEN_HEIGHT-20),
+                    size: 2 + Math.random()*1.3,
+                    phase: Math.random()*Math.PI*2
+                });
+            }
+            travelingStars = [];
+        }
+
+        function drawStar(cx, cy, outerR, innerR, color, alpha=1){
+            const spikes = 5;
+            let rot = -Math.PI/2;
+            const step = Math.PI/spikes;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(rot)*outerR, cy + Math.sin(rot)*outerR);
+            for(let i=0;i<spikes;i++){
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot)*innerR, cy + Math.sin(rot)*innerR);
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot)*outerR, cy + Math.sin(rot)*outerR);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawAmbientStars(){
+            for(let s of ambientStars){
+                const twinkle = 0.55 + 0.45*Math.sin(ambientClock*2 + s.phase);
+                drawStar(s.x, s.y, s.size, s.size*0.42, '#000000', 0.3 + 0.4*twinkle);
+            }
+        }
+
+        // Busca la estrella ambiental más cercana al animal recién contagiado y la envía "hacia adentro" de él.
+        function spawnInfectionParticle(animal){
+            if(ambientStars.length === 0){
+                // si no quedan estrellas cercanas, crea una justo afuera del animal para que igual se vea la entrada
+                const angle = Math.random()*Math.PI*2;
+                ambientStars.push({ id:'star-extra-'+Math.random().toString(36).slice(2,7), x: animal.x + Math.cos(angle)*40, y: animal.y + Math.sin(angle)*40, size: 2+Math.random()*1.3, phase: Math.random()*Math.PI*2 });
+            }
+            let nearestIdx = 0, nearestD = Infinity;
+            for(let i=0;i<ambientStars.length;i++){
+                const s = ambientStars[i];
+                const d = Math.hypot(s.x-animal.x, s.y-animal.y);
+                if(d < nearestD){ nearestD = d; nearestIdx = i; }
+            }
+            const star = ambientStars.splice(nearestIdx,1)[0];
+            travelingStars.push({ fromX: star.x, fromY: star.y, target: animal, t: 0, duration: 0.7, size: star.size });
+        }
+
+        function updateAndDrawTravelingStars(deltaSeconds){
+            for(let p of travelingStars){ p.t += deltaSeconds; }
+            travelingStars = travelingStars.filter(p => p.t < p.duration);
+            for(let p of travelingStars){
+                const frac = Math.min(1, p.t / p.duration);
+                const tx = p.target.x, ty = p.target.y;
+                const cx = p.fromX + (tx - p.fromX) * frac;
+                const cy = p.fromY + (ty - p.fromY) * frac;
+                const scale = 1 - frac*0.5; // se va encogiendo al "entrar" en el animal
+                drawStar(cx, cy, p.size*scale, p.size*scale*0.42, '#000000', 1 - frac*0.15);
+            }
+            // reponer densidad de estrellas ambientales cuando bajan de un mínimo
+            if(ambientStars.length < 18 && Math.random() < 0.02){
+                ambientStars.push({ id:'star-refill-'+Math.random().toString(36).slice(2,7), x: 10+Math.random()*(SCREEN_WIDTH-20), y: 10+Math.random()*(SCREEN_HEIGHT-20), size: 2+Math.random()*1.3, phase: Math.random()*Math.PI*2 });
+            }
+        }
+
+        function formatTime(hours){
+            if(hours===null||hours===undefined) return '-';
+            const totalHours = Math.floor(hours);
+            const days = Math.floor(totalHours/24);
+            const remHours = totalHours % 24;
+            return `${days}d ${remHours}h`;
+        }
+
+        function gameLoop(timestamp){
+            if(!gameRunning) return;
+            let deltaMs = 0; if(lastTimestamp !== null && timestamp !== undefined) deltaMs = timestamp - lastTimestamp; lastTimestamp = timestamp;
+            const deltaSeconds = deltaMs / 1000;
+
+            let deltaSimHours;
+            if(gameStage === 'prep'){
+                prepTime += deltaSeconds;
+                // NO avanza el tiempo de simulación
+                deltaSimHours = 0;
+                if(prepTime >= PREP_DURATION){
+                    gameStage = 'play';
+                    setMovement(1.6);
+                    setTime(1.0);
+                }
+            } else {
+                // use separate time multiplier for simulation time progression
+                deltaSimHours = deltaSeconds * timeMultiplier;
+                simTimeHours += deltaSimHours;
+            }
+
+            if(infectionStart === null && animals.some(a=>a.state==='I' || a.state==='A')) infectionStart = simTimeHours;
+            driftHerdCenters();
+            updateScreenSize();
+            clearCanvas();
+            ambientClock += deltaSeconds;
+            drawAmbientStars();
+            drawFences();
+            for(let a of animals){ a.move(deltaSimHours); a.update(deltaSimHours); a.draw(); }
+            updateAndDrawTravelingStars(deltaSeconds);
+            // pass deltaSimHours so infection chance scales with simulation time step (slower growth)
+            checkInfection(animals, deltaSimHours);
+
+            // update stats UI
+            let counts = { S:0,E:0,I:0,A:0,R:0,D:0 };
+            for(let a of animals) counts[a.state]++;
+            sCountEl.textContent = counts.S;
+            eCountEl.textContent = counts.E;
+            iCountEl.textContent = counts.I;
+            aCountEl.textContent = counts.A;
+            rCountEl.textContent = counts.R;
+            dCountEl.textContent = counts.D;
+            totalCountEl.textContent = animals.length;
+            solosCountEl.textContent = animals.filter(a=>a.herdId===-1).length;
+
+            // Comprobar fin de juego: victoria si ya no hay contagio activo (y no todos murieron),
+            // derrota si todos los animales murieron.
+            if(gameStage === 'play' && !gameEnded && infectionStart !== null && animals.length > 0){
+                if(counts.D === animals.length){
+                    endGame('lose');
+                } else if(counts.E === 0 && counts.I === 0 && counts.A === 0){
+                    endGame('win');
+                }
+            }
+
+            // Update prep phase display
+            if(gameStage === 'prep'){
+                prepMessageEl.style.display = 'block';
+                prepCountdownEl.textContent = Math.max(0, Math.ceil(PREP_DURATION - prepTime));
+            } else {
+                prepMessageEl.style.display = 'none';
+            }
+
+            simTimeDisplay.textContent = formatTime(simTimeHours);
+
+            if(!gameEnded) requestAnimationFrame(gameLoop);
+        }
+
+        // menu & control handlers
+        newGameBtn.addEventListener('click', ()=>{
+            updateScreenSize();
+            // Cada nueva partida cambia: manadas, animales por manada y solitarios se randomizan
+            // (en vez de repetir siempre 3 / 16 / 2).
+            numHerds = Math.floor(randomBetween(2, 6));       // 2 a 5 manadas
+            perHerd = Math.floor(randomBetween(10, 21));      // 10 a 20 animales por manada
+            numLoners = Math.floor(randomBetween(1, 5));      // 1 a 4 solitarios
+            simTimeHours = 0; infectionStart = null; vaccines_used = 0; quarantines_used = 0;
+            fences_used = 0; fences = []; fenceModeActive = false; fenceModePrevSpeed = null;
+            gameEnded = false; gameEndOverlay.style.display = 'none';
+            createHerdOwners(numHerds); createHerdCenters(numHerds);
+            animals = [];
+            for(let h=0; h<numHerds; h++){
+                const hc = herdCenters[h], owner = herdOwners[h];
+                // Más animales sociables por manada (antes 1-2, ahora 3-5) para que se note más la interacción entre manadas
+                const sociableCount = Math.min(perHerd, Math.floor(randomBetween(3, 6)));
+                const sociableIndices = new Set();
+                while(sociableIndices.size < sociableCount && sociableIndices.size < perHerd) sociableIndices.add(Math.floor(Math.random()*perHerd));
+                for(let i=0;i<perHerd;i++){
+                    const jitter = HERD_SPREAD_RADIUS * 1.1;
+                    const x = Math.max(5, Math.min(SCREEN_WIDTH-5, hc.x + (Math.random()*2-1)*jitter));
+                    const y = Math.max(5, Math.min(SCREEN_HEIGHT-5, hc.y + (Math.random()*2-1)*jitter));
+                    animals.push(new Animal(x,y,h,'S',false,false,0,0,`${owner}-${i+1}`,sociableIndices.has(i)));
+                }
+            }
+            for(let l=0;l<numLoners;l++){
+                const x = Math.max(5, Math.min(SCREEN_WIDTH-5, Math.random()*SCREEN_WIDTH));
+                const y = Math.max(5, Math.min(SCREEN_HEIGHT-5, Math.random()*Math.random()*SCREEN_HEIGHT));
+                // Los solitarios ahora también son "sociables": de vez en cuando se acercan a visitar una manada,
+                // así se ve cómo interactúan entre sí manadas, sociables y solitarios.
+                animals.push(new Animal(x,y,-1,'S',false,false,0,0,`Solo-${l+1}`,true));
+            }
+            if(animals.length>0){ const idx = Math.floor(Math.random()*animals.length); animals[idx].state='I'; animals[idx].days_infected=0; infectionStart=0; }
+            totalAnimals = animals.length; max_vaccines = computeMaxVaccines(totalAnimals);
+            MAX_FENCES = computeMaxFences(totalAnimals);
+            updateVaccinesDisplay();
+            cuarentenasEl.textContent = quarantines_used;
+            updateFenceButtonAvailability();
+            generateAmbientStars();
+            // hide menu, collapse left column to center stats+canvas
+            menuDiv.style.display = 'none';
+            mainElem.style.gridTemplateColumns = '1fr';
+            statsPanel.style.display = 'block';
+            pauseButton.style.display = 'block';
+            gameStage = 'prep';
+            prepTime = 0;
+            gameRunning = true;
+            movementMultiplier = 0;
+            setMovement(0);
+            setTime(0);
+            lastTimestamp=null; requestAnimationFrame(gameLoop);
+        });
+
+        resumeGameBtn.addEventListener('click', ()=>{
+            const saved = localStorage.getItem('virusGameState');
+            if(saved){
+                try {
+                    const gs = JSON.parse(saved);
+                    herdCenters = gs.herdCenters || []; herdOwners = gs.herdOwners || [];
+                    numHerds = gs.numHerds || 3; perHerd = gs.perHerd || 16; numLoners = gs.numLoners || 2;
+                    animals = (gs.animals||[]).map(a=>{ const obj=new Animal(a.x,a.y,a.herdId,a.state,a.vaccinated,a.quarantined,a.days_exposed,a.days_infected,a.name,a.sociable); obj.visitTarget = a.visitTarget!==undefined ? a.visitTarget : null; obj.visitTimer=a.visitTimer||0; obj.visitCooldown = a.visitCooldown||randomBetween(COOLDOWN_MIN_HOURS, COOLDOWN_MAX_HOURS); obj.days_asymptomatic = a.days_asymptomatic||0; obj.fence = a.fence || null; return obj; });
+                    simTimeHours = gs.simTimeHours || 0; infectionStart = gs.infectionStart !== undefined ? gs.infectionStart : null;
+                    vaccines_used = gs.vaccines_used || animals.filter(a=>a.vaccinated).length || 0;
+                    quarantines_used = gs.quarantines_used || animals.filter(a=>a.quarantined).length || 0;
+                    fences = animals.filter(a=>a.fence).map(a=>a.fence);
+                    fences_used = gs.fences_used !== undefined ? gs.fences_used : fences.length;
+                    fenceModeActive = false; fenceModePrevSpeed = null;
+                    gameEnded = false; gameEndOverlay.style.display = 'none';
+                    totalAnimals = animals.length; max_vaccines = computeMaxVaccines(totalAnimals);
+                    MAX_FENCES = computeMaxFences(totalAnimals);
+                    updateFenceButtonAvailability();
+                    generateAmbientStars();
+                    menuDiv.style.display = 'none'; mainElem.style.gridTemplateColumns='1fr'; statsPanel.style.display = 'block'; pauseButton.style.display='block';
+                    gameRunning = true; lastTimestamp=null; requestAnimationFrame(gameLoop);
+                } catch(e){ newGameBtn.click(); }
+            } else newGameBtn.click();
+        });
+
+        gameEndBackBtn.addEventListener('click', ()=>{
+            gameEndOverlay.style.display = 'none';
+            menuDiv.style.display = 'block';
+            mainElem.style.gridTemplateColumns = '360px 1fr';
+            statsPanel.style.display = 'none';
+            pauseButton.style.display = 'none';
+            // el juego ya terminó: solo "Nuevo juego" tiene sentido ahora
+            resumeGameBtn.disabled = true;
+            try{ localStorage.removeItem('virusGameState'); } catch(e){}
+        });
+
+        backToMenuBtn.addEventListener('click', ()=>{
+            gameRunning = false;
+            pauseButton.style.display = 'none';
+            menuDiv.style.display = 'block';
+            mainElem.style.gridTemplateColumns = '360px 1fr';
+            // hide stats panel when showing menu
+            statsPanel.style.display = 'none';
+            // al pausar/volver al menú, ambos botones (Nuevo juego y Continuar) quedan disponibles
+            resumeGameBtn.disabled = false;
+        });
+
+        fenceModeBtn.addEventListener('click', ()=>{
+            if(fences_used >= MAX_FENCES) return;
+            fenceModeActive = !fenceModeActive;
+            if(fenceModeActive){
+                // Bajamos un poco la velocidad mientras se apunta, para que sea fácil hacer clic
+                // sobre el animal infectado/asintomático (antes era difícil por lo rápido que se mueven).
+                fenceModePrevSpeed = movementMultiplier;
+                setMovement(Math.min(movementMultiplier, 0.4));
+            } else if(fenceModePrevSpeed !== null){
+                setMovement(fenceModePrevSpeed);
+                fenceModePrevSpeed = null;
+            }
+            updateFenceButtonAvailability();
+        });
+
+        pauseButton.addEventListener('click', ()=>{
+            gameRunning = false;
+            pauseButton.style.display = 'none';
+            menuDiv.style.display = 'block';
+            mainElem.style.gridTemplateColumns = '360px 1fr';
+            // hide stats panel while paused/menu visible
+            statsPanel.style.display = 'none';
+            // al pausar, ambos botones (Nuevo juego y Continuar) quedan disponibles
+            resumeGameBtn.disabled = false;
+        });
+
+        // Canvas interactions
+        canvas.addEventListener('mousedown',(e)=>{
+            if(!gameRunning) return;
+            const rect = canvas.getBoundingClientRect();
+            // Ajuste de escala CSS -> coordenadas internas del canvas
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const mx = (e.clientX - rect.left) * scaleX;
+            const my = (e.clientY - rect.top) * scaleY;
+            for(let animal of animals){
+                if(Math.hypot(animal.x-mx, animal.y-my) < 12){
+                    // Modo "colocar cerco" activo: el clic encierra a un infectado/asintomático en un cuadrado
+                    if(fenceModeActive && e.button === 0){
+                        placeFenceOnAnimal(animal);
+                        break;
+                    }
+                    // Clic izquierdo -> vacunar (si no está muerto y no está ya vacunado y quedan vacunas)
+                    if(e.button === 0){
+                        if(animal.state !== 'D' && !animal.vaccinated && vaccines_used < max_vaccines){
+                            animal.vaccinated = true;
+                            vaccines_used++;
+                            animal.flash = { type: 'vaccine', remaining: 30 };
+                            updateVaccinesDisplay();
+                        }
+                    }
+                    // Clic derecho -> cuarentena (si está infectado y no está ya en cuarentena)
+                    else if(e.button === 2){
+                        if((animal.state === 'I' || animal.state === 'A') && !animal.quarantined){
+                            animal.quarantined = true;
+                            quarantines_used++;
+                            cuarentenasEl.textContent = quarantines_used;
+                            animal.flash = { type: 'quarantine', remaining: 30 };
+                        }
+                    }
+                    // si se alcanzo a interactuar con un animal, no evaluar más
+                    break;
+                }
+            }
+        });
+        canvas.addEventListener('contextmenu', (e)=> e.preventDefault());
+
+        canvas.addEventListener('mousemove',(e)=>{
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+            let nearest=null, nd=Infinity;
+            for(let a of animals){ const d=Math.hypot(a.x-mx,a.y-my); if(d<nd){ nd=d; nearest=a; } }
+            const tooltip = document.getElementById('tooltip');
+            if(nearest && nd <= 12){
+                tooltip.style.display='block';
+                tooltip.textContent = nearest.name + (nearest.sociable ? ' — Sociable: Sí' : '');
+                tooltip.style.left = (e.clientX + 8) + 'px'; tooltip.style.top = (e.clientY + 8) + 'px';
+            } else tooltip.style.display='none';
+        });
+
+        // autosave
+        setInterval(()=>{ if(gameRunning){
+            try{ const state = JSON.stringify({ animals, herdCenters, herdOwners, numHerds, perHerd, numLoners, simTimeHours, infectionStart, vaccines_used, quarantines_used, fences_used }); localStorage.setItem('virusGameState', state); } catch(e) {}
+        } }, 5000);
+
+        // startup
+        window.addEventListener('load', ()=>{
+            updateScreenSize();
+            // Al iniciar el juego, solo "Nuevo juego" funciona; "Continuar" se habilita recién al pausar una partida.
+            resumeGameBtn.disabled = true;
+            // mostrar el menú directamente y ocultar el panel de estadísticas
+            menuDiv.style.display = 'block';
+            statsPanel.style.display = 'none';
+            pauseButton.style.display = 'none';
+            gameStage = 'menu';
+            updateHerdUI();
+            updateFenceButtonAvailability();
+        });
+
+        window.addEventListener('resize', ()=> setTimeout(()=>{ updateScreenSize(); },60));
+    </script>
+</body>
+</html>
